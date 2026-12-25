@@ -85,7 +85,7 @@ async function start(): Promise<void> {
   await Post.init()
   await StreakMatch.init()
 
-  app.listen(env.PORT, '127.0.0.1', () => {
+  app.listen(env.PORT, env.HOST, () => {
     console.log(`API running at http://localhost:${env.PORT}`)
   })
 }
