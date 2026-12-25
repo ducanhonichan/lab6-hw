@@ -1,0 +1,72 @@
+﻿name: Lab 6 Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab6-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: Typecheck, build and automated tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: TypeScript strict checks
+        run: npm run typecheck --workspaces
+
+      - name: ESLint
+        run: npm run lint --workspace web
+
+      - name: Production build
+        run: npm run build --workspaces
+
+      - name: Vitest unit tests
+        run: npm run test --workspace web
+
+      - name: Install Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: MCP security and accessibility tests
+        run: npm run test --workspace mcp-audit-server
+
+      - name: QA Agent tests
+        run: npm run test --workspace qa-agent
+
+      - name: Playwright end-to-end tests
+        run: npm run test:e2e --workspace web
+
+      - name: Dependency security audit
+        run: npm audit --audit-level=high --fetch-retries=3
+
+      - name: Upload failed Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-test-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

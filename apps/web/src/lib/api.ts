@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth'
 import { z } from 'zod'
 import { PostSchema, type Post } from '../types/post'
+import { MatchSchema, MatchInputSchema, type Match, type MatchInput } from '../types/streak'
 
 const API_URL =
   import.meta.env.VITE_API_URL || 'http://localhost:3001'
@@ -144,4 +145,41 @@ export async function createEvidencePost(
   )
 
   return PostSchema.parse(await readJson(postResponse))
+}
+export async function fetchMatches(
+  signal?: AbortSignal,
+): Promise<Match[]> {
+  const response = await fetch(
+    `${API_URL}/api/v2/streak`,
+    { signal: signal ?? null },
+  )
+
+  return z.array(MatchSchema).parse(
+    await readJson(response)
+  )
+}
+
+export async function createSimulatedMatch(
+  user: User,
+  input: MatchInput,
+): Promise<Match> {
+  const data = MatchInputSchema.parse(input)
+  const token = await user.getIdToken()
+
+  const response = await fetch(
+    `${API_URL}/api/v2/streak/results`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ...data,
+        clientRequestId: crypto.randomUUID(),
+      }),
+    },
+  )
+
+  return MatchSchema.parse(await readJson(response))
 }

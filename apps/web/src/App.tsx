@@ -4,6 +4,7 @@ import { AuthDialog } from './components/AuthDialog'
 import { StoriesStrip } from './components/StoriesStrip'
 import { EvidenceUploadForm } from './components/EvidenceUploadForm'
 import { PostStream } from './components/PostStream'
+import { StreakTracker } from './components/StreakTracker'
 import { useAuth } from './hooks/useAuth'
 import { useSocialFeed } from './hooks/useSocialFeed'
 import { auth } from './lib/firebase'
@@ -120,6 +121,8 @@ function App() {
 
         {error && <p role="alert">{error}</p>}
       </header>
+
+      <StreakTracker user={user} />
 
       <StoriesStrip stories={stories} />
 

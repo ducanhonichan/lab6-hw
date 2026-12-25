@@ -8,6 +8,8 @@ import { connectDatabase } from './config/db.js'
 import { Post } from './models/Post.js'
 import mediaRoutes from './routes/media.js'
 import postRoutes from './routes/posts.js'
+import streakRoutes from './routes/streak.js'
+import { StreakMatch } from './models/StreakMatch.js'
 
 const app = express()
 
@@ -33,6 +35,7 @@ app.get(['/health', '/api/v2/health'], (_req, res) => {
 
 app.use('/api/v2/media', mediaRoutes)
 app.use('/api/v2/posts', postRoutes)
+app.use('/api/v2/streak', streakRoutes)
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -80,6 +83,7 @@ app.use(errorHandler)
 async function start(): Promise<void> {
   await connectDatabase()
   await Post.init()
+  await StreakMatch.init()
 
   app.listen(env.PORT, '127.0.0.1', () => {
     console.log(`API running at http://localhost:${env.PORT}`)

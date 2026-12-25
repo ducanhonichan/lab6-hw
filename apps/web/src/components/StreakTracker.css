@@ -1,0 +1,156 @@
+.streak-dashboard {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-top: 4px solid #f87171;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 28px;
+}
+
+.streak-header h2 {
+  margin-top: 0;
+  font-size: clamp(22px, 4vw, 28px);
+}
+
+.streak-connection {
+  color: #86efac;
+  font-size: 14px;
+}
+
+.streak-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.streak-stat {
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.streak-stat dt {
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.streak-stat dd {
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 750;
+  color: #fca5a5;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.streak-stat dd.streak-position-note {
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 400;
+  margin: 0;
+}
+
+.match-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.match-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #475569;
+}
+
+.match-list time {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.match-list strong {
+  overflow-wrap: anywhere;
+}
+
+.match-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.match-result {
+  min-width: 48px;
+  text-align: center;
+  font-size: 13px;
+  background: #334155;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.match-result.loss {
+  color: #fecaca;
+  background: #7f1d1d;
+}
+
+.match-result.win {
+  color: #bbf7d0;
+  background: #14532d;
+}
+
+.match-result.draw {
+  color: #fef3c7;
+  background: #78350f;
+}
+
+.fan-reactions,
+.match-form-panel {
+  margin-top: 24px;
+}
+
+.reaction-card {
+  background: #0f172a;
+  border-radius: 12px;
+  border: 1px solid #475569;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.reaction-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.match-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.match-form-panel input,
+.match-form-panel textarea {
+  margin-top: 6px;
+}
+
+@media (max-width: 520px) {
+  .streak-dashboard {
+    padding: 16px;
+  }
+
+  .match-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .streak-stats {
+    grid-template-columns: 1fr;
+  }
+}
