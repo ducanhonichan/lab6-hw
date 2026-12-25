@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { signOut } from 'firebase/auth'
+import { AuthDialog } from './components/AuthDialog'
+import { StoriesStrip } from './components/StoriesStrip'
+import { EvidenceUploadForm } from './components/EvidenceUploadForm'
+import { PostStream } from './components/PostStream'
+import { useAuth } from './hooks/useAuth'
+import { useSocialFeed } from './hooks/useSocialFeed'
+import { auth } from './lib/firebase'
+import { createEvidencePost } from './lib/api'
+import './App.css'
+
+const stories = [
+  {
+    _id: 'story-1',
+    username: 'Community',
+    title: 'Community Updates',
+    description: 'Follow the latest community submissions.',
+  },
+  {
+    _id: 'story-2',
+    username: 'Evidence',
+    title: 'Evidence Collection',
+    description: 'Submit and organize relevant evidence.',
+  },
+  {
+    _id: 'story-3',
+    username: 'Moderation',
+    title: 'Evidence Review',
+    description: 'Review submitted posts and their context.',
+  },
+]
+
+function App() {
+  const { user, loading } = useAuth()
+  const { posts, addPost } = useSocialFeed()
+  const [error, setError] = useState('')
+
+  async function handleSignOut() {
+    setError('')
+
+    try {
+      await signOut(auth)
+    } catch {
+      setError('Unable to sign out. Please try again.')
+    }
+  }
+
+  async function handleEvidenceSubmit(data: FormData) {
+    if (!user) {
+      throw new Error('Please sign in first.')
+    }
+
+    const file = data.get('media')
+
+    if (!(file instanceof File)) {
+      throw new Error('Invalid image.')
+    }
+
+    const caption = String(data.get('caption') ?? '').trim()
+
+    const post = await createEvidencePost(user, file, caption)
+
+    addPost(post)
+  }
+
+  return (
+    <main className="app">
+      <header className="app-header">
+        <h1>Lab 6 – Social Evidence Platform</h1>
+        <p>React 19 · TypeScript · Firebase · Zod</p>
+
+        {loading ? (
+          <p role="status">Checking authentication...</p>
+        ) : user ? (
+          <div className="user-info">
+            <p>Signed in as: {user.email}</p>
+
+            <button type="button" onClick={handleSignOut}>
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <AuthDialog />
+        )}
+
+        {error && <p role="alert">{error}</p>}
+      </header>
+
+      <StoriesStrip stories={stories} />
+
+      {user ? (
+        <EvidenceUploadForm onSubmit={handleEvidenceSubmit} />
+      ) : (
+        <p>Please sign in to submit evidence.</p>
+      )}
+
+      <h2>Evidence Feed</h2>
+      <PostStream posts={posts} />
+    </main>
+  )
+}
+
+export default App
