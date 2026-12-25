@@ -15,7 +15,10 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@modelcontextprotocol/server": "^2.6.0",
+    "diff": "^10.0.1",
+    "playwright": "^1.66.1",
     "typescript": "5.9.3",
     "zod": "^4.6.7"
   },

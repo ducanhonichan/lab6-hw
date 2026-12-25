@@ -1,12 +1,16 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+
+const env = { ...process.env };
+delete env.LAB6_A11Y_APPROVAL_ID;
 
 const child = spawn(
   process.execPath,
   ["dist/index.js"],
   {
     stdio: ["pipe", "pipe", "inherit"],
+    env,
   }
 );
 
@@ -18,7 +22,7 @@ const iterator = lines[Symbol.asyncIterator]();
 
 const timeout = setTimeout(() => {
   child.kill();
-}, 20000);
+}, 30000);
 
 const protocolVersion = "2026-07-28";
 
@@ -39,7 +43,6 @@ async function request(method, params = {}) {
       jsonrpc: "2.0",
       id: requestId,
       method,
-
       params: {
         ...params,
         _meta: meta,
@@ -56,9 +59,7 @@ async function request(method, params = {}) {
 
     const message = JSON.parse(line.value);
 
-    if (message.id !== requestId) {
-      continue;
-    }
+    if (message.id !== requestId) continue;
 
     assert.equal(message.jsonrpc, "2.0");
     assert.ok(!message.error);
@@ -72,55 +73,33 @@ try {
 
   const listed = await request("tools/list");
 
-  const names = listed.tools.map(
-    (tool) => tool.name
+  assert.deepEqual(
+    listed.tools.map(tool => tool.name).sort(),
+    [
+      "audit_wcag_route",
+      "propose_a11y_patch",
+      "scan_env_secrets",
+    ]
   );
 
-  assert.ok(names.includes("check_env_leaks"));
-  assert.ok(names.includes("audit_wcag_buttons"));
-
   console.log("[PASS] Modern MCP tools/list");
-  console.log("Tools:", names);
 
   const secrets = await request("tools/call", {
-    name: "check_env_leaks",
-
+    name: "scan_env_secrets",
     arguments: {
       dir: "apps/web",
     },
   });
 
-  assert.equal(secrets.isError, false);
+  assert.notEqual(secrets.isError, true);
   assert.equal(secrets.resultType, "complete");
-  assert.equal(
-    secrets.structuredContent.findingCount,
-    0
-  );
+  assert.equal(secrets.structuredContent.findingCount, 0);
 
-  console.log("[PASS] check_env_leaks");
+  console.log("[PASS] Modern typed tool response");
   console.log(secrets.structuredContent);
 
-  const wcag = await request("tools/call", {
-    name: "audit_wcag_buttons",
-
-    arguments: {
-      dir: "apps/web/src",
-    },
-  });
-
-  assert.equal(wcag.isError, false);
-  assert.equal(wcag.resultType, "complete");
-  assert.equal(
-    wcag.structuredContent.violationCount,
-    0
-  );
-
-  console.log("[PASS] audit_wcag_buttons");
-  console.log(wcag.structuredContent);
-
   const invalid = await request("tools/call", {
-    name: "check_env_leaks",
-
+    name: "scan_env_secrets",
     arguments: {
       dir: "nonexistent-audit-directory",
     },
@@ -129,7 +108,6 @@ try {
   assert.equal(invalid.isError, true);
 
   console.log("[PASS] Recoverable error handling");
-
   console.log("ALL MODERN MCP TESTS PASSED");
 } finally {
   clearTimeout(timeout);

@@ -1,7 +1,12 @@
-import { spawn } from "node:child_process";
+﻿import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
+
+const MCP_SERVER = fileURLToPath(
+  new URL("../../mcp-audit-server/dist/index.js", import.meta.url)
+);
 
 const ResponseSchema = z.object({
   jsonrpc: z.literal("2.0"),
@@ -18,11 +23,17 @@ type McpRequest = {
 export async function callMcpTools(
   program: string,
   args: string[],
-  requests: McpRequest[]
+  requests: McpRequest[],
+  approvedPatchId?: string
 ): Promise<unknown[]> {
   const env = { ...process.env };
 
   delete env.GOOGLE_GENERATIVE_AI_API_KEY;
+  delete env.LAB6_A11Y_APPROVAL_ID;
+
+  if (approvedPatchId) {
+    env.LAB6_A11Y_APPROVAL_ID = approvedPatchId;
+  }
 
   const child = spawn(
     process.execPath,
@@ -38,7 +49,6 @@ export async function callMcpTools(
   });
 
   const iterator = lines[Symbol.asyncIterator]();
-
   let nextId = 1;
 
   const timeout = setTimeout(() => {
@@ -70,11 +80,7 @@ export async function callMcpTools(
       const parsed: unknown = JSON.parse(line.value);
       const response = ResponseSchema.safeParse(parsed);
 
-      if (!response.success) {
-        continue;
-      }
-
-      if (response.data.id !== id) {
+      if (!response.success || response.data.id !== id) {
         continue;
       }
 
@@ -106,9 +112,7 @@ export async function callMcpTools(
     const results: unknown[] = [];
 
     for (const tool of requests) {
-      results.push(
-        await request("tools/call", tool)
-      );
+      results.push(await request("tools/call", tool));
     }
 
     return results;
@@ -120,56 +124,103 @@ export async function callMcpTools(
 }
 
 export async function scanSecrets() {
-  return callMcpTools(
-    "../mcp-audit-server/dist/index.js",
-    [],
-    [
-      {
-        name: "check_env_leaks",
-        arguments: {
-          dir: "apps/web",
-        },
-      },
-      {
-        name: "check_env_leaks",
-        arguments: {
-          dir: "apps/api",
-        },
-      },
-    ]
-  );
+  return callMcpTools(MCP_SERVER, [], [
+    {
+      name: "scan_env_secrets",
+      arguments: { dir: "." },
+    },
+  ]);
 }
 
-export async function auditWcag() {
-  return callMcpTools(
-    "../mcp-audit-server/dist/index.js",
+export async function auditWcag(
+  url = "http://localhost:5173/"
+) {
+  return callMcpTools(MCP_SERVER, [], [
+    {
+      name: "audit_wcag_route",
+      arguments: { url },
+    },
+  ]);
+}
+
+export interface A11yPatchInput {
+  file: string;
+  oldText: string;
+  newText: string;
+}
+
+const PatchResponseSchema = z.object({
+  isError: z.boolean().optional(),
+  structuredContent: z.object({
+    applied: z.boolean(),
+    status: z.enum(["approval_required", "applied"]),
+    file: z.string(),
+    approvalId: z.string().regex(/^[a-f0-9]{64}$/),
+    diff: z.string(),
+  }),
+});
+
+export async function previewA11yPatch(
+  input: A11yPatchInput
+) {
+  const [result] = await callMcpTools(MCP_SERVER, [], [
+    {
+      name: "propose_a11y_patch",
+      arguments: { ...input },
+    },
+  ]);
+
+  const response = PatchResponseSchema.parse(result);
+
+  if (
+    response.isError ||
+    response.structuredContent.applied ||
+    response.structuredContent.status !== "approval_required"
+  ) {
+    throw new Error("Invalid patch preview.");
+  }
+
+  return response.structuredContent;
+}
+
+export async function applyApprovedA11yPatch(
+  input: A11yPatchInput,
+  approvalId: string
+) {
+  const [result] = await callMcpTools(
+    MCP_SERVER,
     [],
     [
       {
-        name: "audit_wcag_buttons",
-        arguments: {
-          dir: "apps/web/src",
-        },
+        name: "propose_a11y_patch",
+        arguments: { ...input },
       },
-    ]
+    ],
+    approvalId
   );
+
+  const response = PatchResponseSchema.parse(result);
+
+  if (
+    response.isError ||
+    !response.structuredContent.applied ||
+    response.structuredContent.status !== "applied" ||
+    response.structuredContent.approvalId !== approvalId
+  ) {
+    throw new Error("Patch approval failed.");
+  }
+
+  return response.structuredContent;
 }
 
 export async function browserSnapshot() {
   return callMcpTools(
     "./node_modules/@playwright/mcp/cli.js",
-    [
-      "--headless",
-      "--isolated",
-      "--browser",
-      "chrome",
-    ],
+    ["--headless", "--isolated", "--browser", "chrome"],
     [
       {
         name: "browser_navigate",
-        arguments: {
-          url: "http://localhost:5173",
-        },
+        arguments: { url: "http://localhost:5173" },
       },
       {
         name: "browser_snapshot",

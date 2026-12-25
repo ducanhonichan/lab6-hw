@@ -1,4 +1,4 @@
-﻿import { useId, useState } from 'react'
+import { useId, useState } from 'react'
 
 export interface StoryProps {
   _id: string
@@ -69,7 +69,7 @@ export function StoriesStrip({ stories }: StoriesStripProps) {
             key={story._id}
             type="button"
             className="story-button"
-            aria-label={`View story by ${story.username}`}
+
             aria-pressed={activeId === story._id}
             aria-controls={detailsId}
             onClick={() => setActiveId(prev =>

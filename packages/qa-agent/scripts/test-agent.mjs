@@ -36,7 +36,7 @@ function mockResponse(toolName, toolCallId, input) {
 // Test 1: Human approval gate
 const approvalModel = new MockLanguageModelV4({
   doGenerate: async () =>
-    mockResponse("applyPatch", "approval-1", {
+    mockResponse("propose_a11y_patch", "approval-1", {
       file: "__nonexistent__.tsx",
       oldText: "before",
       newText: "after",
@@ -69,7 +69,7 @@ let calls = 0;
 const loopModel = new MockLanguageModelV4({
   doGenerate: async () =>
     mockResponse(
-      "auditWcag",
+      "scan_env_secrets",
       `loop-${++calls}`,
       {}
     ),

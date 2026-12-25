@@ -62,7 +62,7 @@ test('rejects invalid login input', async ({ page }) => {
 
 test('toggles like and verification states', async ({ page }) => {
   const like = page.getByRole('button', {
-    name: 'Like post',
+    name: 'Like',
     exact: true,
   })
 
@@ -70,17 +70,17 @@ test('toggles like and verification states', async ({ page }) => {
   await like.click()
 
   await expect(
-    page.getByRole('button', { name: 'Unlike post' }),
+    page.getByRole('button', { name: 'Liked', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
 
   const verify = page.getByRole('button', {
-    name: 'Toggle local verification',
+    name: 'Verify', exact: true,
   })
 
   await verify.click()
 
-  await expect(verify).toHaveAttribute('aria-pressed', 'true')
-  await expect(verify).toHaveText('Verified')
+  await expect(page.getByRole('button', { name: 'Verified', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Verified', exact: true })).toBeVisible()
 })
 test('navigates the accessible stories carousel', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Next story' })
@@ -102,6 +102,6 @@ test('navigates the accessible stories carousel', async ({ page }) => {
   await previous.press('Enter')
 
   await expect(
-    page.getByRole('button', { name: 'View story by Community' })
+    page.getByRole('button', { name: 'Community', exact: true })
   ).toHaveAttribute('aria-pressed', 'true')
 })

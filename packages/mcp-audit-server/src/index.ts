@@ -1,25 +1,23 @@
-import { McpServer } from "@modelcontextprotocol/server";
-
+﻿import { McpServer } from "@modelcontextprotocol/server";
 import {
   serveStdio,
   StdioServerTransport,
 } from "@modelcontextprotocol/server/stdio";
 
 import { z } from "zod/v4";
-
 import { checkEnvLeaks } from "./tools/checkEnvLeaks.js";
-import { auditWcagButtons } from "./tools/auditWcagButtons.js";
+import { auditWcagRoute } from "./tools/auditWcagRoute.js";
+import { proposeA11yPatch } from "./tools/proposeA11yPatch.js";
 
 const server = new McpServer({
-  name: "mcp-audit-server",
+  name: "lab6-hw-mcp-audit-server",
   version: "2.0.0",
 });
 
 server.registerTool(
-  "check_env_leaks",
+  "scan_env_secrets",
   {
-    description:
-      "Scan project files for hardcoded credentials, exposed environment files, and legacy Heroku endpoints.",
+    description: "Scan project files for exposed credentials without revealing secret values.",
 
     inputSchema: z.object({
       dir: z.string().min(1).default("."),
@@ -28,13 +26,11 @@ server.registerTool(
     outputSchema: z.object({
       scannedFiles: z.number().int().nonnegative(),
       findingCount: z.number().int().nonnegative(),
-      findings: z.array(
-        z.object({
-          file: z.string(),
-          line: z.number().int().nonnegative(),
-          rule: z.string(),
-        })
-      ),
+      findings: z.array(z.object({
+        file: z.string(),
+        line: z.number().int().nonnegative(),
+        rule: z.string(),
+      })),
     }),
 
     annotations: {
@@ -45,60 +41,44 @@ server.registerTool(
   },
 
   async ({ dir }) => {
-    console.error("[MCP] Running check_env_leaks");
+    console.error("[MCP] Running scan_env_secrets");
 
     try {
       const result = await checkEnvLeaks(dir);
-
       return {
-        isError: result.findingCount > 0,
-
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify(result),
-          },
-        ],
-
+        content: [{ type: "text" as const, text: JSON.stringify(result) }],
         structuredContent: result,
       };
     } catch {
       return {
         isError: true,
-
-        content: [
-          {
-            type: "text" as const,
-            text: "Scan failed. Check the project directory.",
-          },
-        ],
+        content: [{ type: "text" as const, text: "Secret scan failed." }],
       };
     }
   }
 );
 
 server.registerTool(
-  "audit_wcag_buttons",
+  "audit_wcag_route",
   {
-    description:
-      "Inspect React JSX and TSX for non-semantic clickable elements and buttons without accessible names.",
+    description: "Audit an approved local route using Playwright accessibility snapshots and axe-core.",
 
     inputSchema: z.object({
-      dir: z.string().min(1).default("apps/web/src"),
+      url: z.url().default("http://localhost:5173/"),
     }),
 
     outputSchema: z.object({
-      scannedFiles: z.number().int().nonnegative(),
+      url: z.string(),
       violationCount: z.number().int().nonnegative(),
-
-      violations: z.array(
-        z.object({
-          file: z.string(),
-          line: z.number().int().nonnegative(),
-          rule: z.string(),
-          message: z.string(),
-        })
-      ),
+      snapshot: z.string(),
+      violations: z.array(z.object({
+        id: z.string(),
+        impact: z.string(),
+        description: z.string(),
+        help: z.string(),
+        affectedNodes: z.number(),
+        targets: z.array(z.string()),
+      })),
     }),
 
     annotations: {
@@ -108,34 +88,63 @@ server.registerTool(
     },
   },
 
-  async ({ dir }) => {
-    console.error("[MCP] Running audit_wcag_buttons");
+  async ({ url }) => {
+    console.error("[MCP] Running audit_wcag_route");
 
     try {
-      const result = await auditWcagButtons(dir);
-
+      const result = await auditWcagRoute(url);
       return {
-        isError: result.violationCount > 0,
-
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify(result),
-          },
-        ],
-
+        content: [{ type: "text" as const, text: JSON.stringify(result) }],
         structuredContent: result,
       };
     } catch {
       return {
         isError: true,
+        content: [{ type: "text" as const, text: "Route audit failed." }],
+      };
+    }
+  }
+);
 
-        content: [
-          {
-            type: "text" as const,
-            text: "Accessibility audit failed. Check the directory.",
-          },
-        ],
+server.registerTool(
+  "propose_a11y_patch",
+  {
+    description: "Generate a unified accessibility patch. Apply only after explicit developer approval.",
+
+    inputSchema: z.object({
+      file: z.string().min(1),
+      oldText: z.string().min(1).max(10000),
+      newText: z.string().max(10000),
+    }),
+
+    outputSchema: z.object({
+      applied: z.boolean(),
+      status: z.enum(["approval_required", "applied"]),
+      file: z.string(),
+      approvalId: z.string(),
+      diff: z.string(),
+    }),
+
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      openWorldHint: false,
+    },
+  },
+
+  async (input) => {
+    console.error("[MCP] Running propose_a11y_patch");
+
+    try {
+      const result = await proposeA11yPatch(input);
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(result) }],
+        structuredContent: result,
+      };
+    } catch {
+      return {
+        isError: true,
+        content: [{ type: "text" as const, text: "Patch rejected." }],
       };
     }
   }
@@ -143,10 +152,9 @@ server.registerTool(
 
 serveStdio(() => server, {
   transport: new StdioServerTransport(),
-
-  onerror: (error) => {
+  onerror: error => {
     console.error("[MCP] Transport error:", error);
   },
 });
 
-console.error("[MCP] Audit server is running via stdio.");
+console.error("[MCP] Homework 2 server ready via stdio.");

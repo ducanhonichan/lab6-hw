@@ -44,7 +44,7 @@ function PostCard({ post, pending }: PostProps) {
           type="button"
           disabled={pending}
           aria-pressed={liked}
-          aria-label={liked ? 'Unlike post' : 'Like post'}
+
           onClick={() => setLiked((prev) => !prev)}
         >
           {liked ? 'Liked' : 'Like'}
@@ -54,7 +54,7 @@ function PostCard({ post, pending }: PostProps) {
           type="button"
           disabled={pending}
           aria-pressed={verified}
-          aria-label="Toggle local verification"
+
           onClick={() => setVerified((prev) => !prev)}
         >
           {verified ? 'Verified' : 'Verify'}
@@ -63,7 +63,7 @@ function PostCard({ post, pending }: PostProps) {
         <button
           type="button"
           disabled={pending}
-          aria-label="Copy media link"
+
           onClick={handleShare}
         >
           Share

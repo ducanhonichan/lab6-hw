@@ -1,3 +1,4 @@
+import ts from "typescript";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve, relative, isAbsolute, extname } from "node:path";
@@ -82,6 +83,59 @@ function isGitIgnored(path: string): boolean {
   }
 }
 
+function findAstCredentials(
+  file: string,
+  path: string,
+  content: string
+): Finding[] {
+  if (!/\.(ts|tsx|js|jsx|mjs|cjs)$/.test(path)) {
+    return [];
+  }
+
+  const source = ts.createSourceFile(
+    path,
+    content,
+    ts.ScriptTarget.Latest,
+    true
+  );
+
+  const findings: Finding[] = [];
+
+  const credentialName =
+    /api[_-]?key|api[_-]?secret|password|secret|access[_-]?token|private[_-]?key/i;
+
+  function visit(node: ts.Node) {
+    if (
+      ts.isVariableDeclaration(node) ||
+      ts.isPropertyAssignment(node)
+    ) {
+      const initializer = node.initializer;
+
+      if (
+        credentialName.test(node.name.getText(source)) &&
+        initializer &&
+        ts.isStringLiteralLike(initializer) &&
+        initializer.text.length >= 8 &&
+        !/^(demo|dummy|example|placeholder|your[_-])/i.test(initializer.text)
+      ) {
+        findings.push({
+          file,
+          line: source.getLineAndCharacterOfPosition(
+            node.getStart(source)
+          ).line + 1,
+          rule: "AST hardcoded credential",
+        });
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(source);
+
+  return findings;
+}
+
 export async function checkEnvLeaks(dir: string) {
   const target = await realpath(resolve(ROOT, dir));
 
@@ -156,6 +210,7 @@ export async function checkEnvLeaks(dir: string) {
       const lines = content.split(/\r?\n/);
 
       scannedFiles++;
+      findings.push(...findAstCredentials(file, path, content));
 
       lines.forEach((line, index) => {
         for (const rule of RULES) {
