@@ -23,7 +23,7 @@ export function getMediaPrefix(uid: string): string {
     .update(uid)
     .digest('hex')
 
-  return `lab6_ex/${hash}/`
+  return `lab6_hw/${hash}/`
 }
 
 router.post('/sign', requireAuth, (req, res) => {
@@ -69,6 +69,7 @@ router.post('/sign', requireAuth, (req, res) => {
     apiKey: env.CLOUDINARY_API_KEY,
     publicId,
     signature,
+    ttl: 3600,
     params,
   })
 })

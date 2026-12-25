@@ -82,3 +82,26 @@ test('toggles like and verification states', async ({ page }) => {
   await expect(verify).toHaveAttribute('aria-pressed', 'true')
   await expect(verify).toHaveText('Verified')
 })
+test('navigates the accessible stories carousel', async ({ page }) => {
+  const next = page.getByRole('button', { name: 'Next story' })
+  const previous = page.getByRole('button', { name: 'Previous story' })
+
+  await next.click()
+
+  await expect(
+    page.getByRole('heading', { name: 'Community Updates' })
+  ).toBeVisible()
+
+  await next.click()
+
+  await expect(
+    page.getByRole('heading', { name: 'Evidence Collection' })
+  ).toBeVisible()
+
+  await previous.focus()
+  await previous.press('Enter')
+
+  await expect(
+    page.getByRole('button', { name: 'View story by Community' })
+  ).toHaveAttribute('aria-pressed', 'true')
+})

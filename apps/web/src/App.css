@@ -192,3 +192,19 @@ dialog::backdrop {
   height: 12px;
   accent-color: #4464dc;
 }
+.story-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.story-controls button,
+.post-actions button {
+  min-height: 44px;
+}
+
+.post-card[aria-busy='true'] {
+  border-style: dashed;
+  border-color: #93c5fd;
+}

@@ -11,6 +11,7 @@ const router = Router()
 const CreatePostSchema = z.strictObject({
   caption: z.string().trim().min(1).max(1000),
   mediaPublicId: z.string().min(1).max(255),
+  clientRequestId: z.uuid().optional(),
 })
 
 const CloudinaryAssetSchema = z.object({
@@ -27,6 +28,7 @@ const CloudinaryAssetSchema = z.object({
 function serializePost(post: {
   _id: { toString(): string }
   authorUid: string
+  clientRequestId?: string | null
   username: string
   caption: string
   mediaUrl: string
@@ -35,6 +37,7 @@ function serializePost(post: {
   return {
     _id: post._id.toString(),
     authorUid: post.authorUid,
+    clientRequestId: post.clientRequestId ?? undefined,
     username: post.username,
     caption: post.caption,
     mediaUrl: post.mediaUrl,
@@ -68,7 +71,7 @@ router.post('/', requireAuth, async (req, res) => {
     return
   }
 
-  const { caption, mediaPublicId } = result.data
+  const { caption, mediaPublicId, clientRequestId } = result.data
 
   if (!mediaPublicId.startsWith(getMediaPrefix(user.uid))) {
     res.status(403).json({
@@ -121,15 +124,16 @@ router.post('/', requireAuth, async (req, res) => {
     caption,
     mediaUrl: media.data.secure_url,
     mediaPublicId,
+    ...(clientRequestId ? { clientRequestId } : {}),
   })
 
   const payload = serializePost(post)
 
   try {
-    await pusher.trigger('posts', 'inserted', payload)
-  } catch {
-    console.error('Pusher event delivery failed')
-  }
+  await pusher.trigger('lab6-hw-posts', 'inserted', payload)
+} catch {
+  console.error('Pusher event delivery failed')
+}
 
   res.status(201).json(payload)
 })

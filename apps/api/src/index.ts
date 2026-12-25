@@ -86,8 +86,16 @@ async function start(): Promise<void> {
   })
 }
 
-start().catch(async () => {
-  console.error('Failed to start API server')
+start().catch(async (error: unknown) => {
+  console.error('Failed to start API server', {
+    name: error instanceof Error ? error.name : 'UnknownError',
+    code: typeof error === 'object' && error !== null && 'code' in error
+      ? error.code
+      : undefined,
+    message: error instanceof Error
+      ? error.message.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[REDACTED]')
+      : 'Unknown startup error',
+  })
   await mongoose.disconnect()
   process.exitCode = 1
 })

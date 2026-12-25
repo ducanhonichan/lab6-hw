@@ -14,6 +14,11 @@ const postSchema = new Schema(
       trim: true,
     },
 
+    clientRequestId: {
+      type: String,
+      immutable: true,
+    },
+
     caption: {
       type: String,
       required: true,

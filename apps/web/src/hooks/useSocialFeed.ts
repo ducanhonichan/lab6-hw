@@ -72,7 +72,7 @@ export function useSocialFeed(initialPosts: Post[] = []) {
     }
 
     const pusher = new Pusher(key, { cluster })
-    const channel = pusher.subscribe('posts')
+    const channel = pusher.subscribe('lab6-hw-posts')
 
     channel.bind('inserted', addPost)
 
@@ -84,7 +84,7 @@ export function useSocialFeed(initialPosts: Post[] = []) {
     return () => {
       controller?.abort()
       channel.unbind_all()
-      pusher.unsubscribe('posts')
+      pusher.unsubscribe('lab6-hw-posts')
       pusher.disconnect()
     }
   }, [addPost])

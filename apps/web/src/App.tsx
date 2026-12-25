@@ -8,6 +8,7 @@ import { useAuth } from './hooks/useAuth'
 import { useSocialFeed } from './hooks/useSocialFeed'
 import { auth } from './lib/firebase'
 import { createEvidencePost } from './lib/api'
+import type { Post } from './types/post'
 import './App.css'
 
 const stories = [
@@ -35,6 +36,15 @@ function App() {
   const { user, loading } = useAuth()
   const { posts, addPost } = useSocialFeed()
   const [error, setError] = useState('')
+  const [pendingPost, setPendingPost] = useState<Post | null>(null)
+
+  const visiblePosts = pendingPost && !posts.some(
+    post =>
+      post.authorUid === pendingPost.authorUid &&
+      post.clientRequestId === pendingPost.clientRequestId
+  )
+    ? [pendingPost, ...posts]
+    : posts
 
   async function handleSignOut() {
     setError('')
@@ -46,7 +56,7 @@ function App() {
     }
   }
 
-  async function handleEvidenceSubmit(data: FormData) {
+  async function handleEvidenceSubmit(data: FormData, onProgress: (percentage: number) => void) {
     if (!user) {
       throw new Error('Please sign in first.')
     }
@@ -59,9 +69,33 @@ function App() {
 
     const caption = String(data.get('caption') ?? '').trim()
 
-    const post = await createEvidencePost(user, file, caption)
+    const clientRequestId = crypto.randomUUID()
+    const previewUrl = URL.createObjectURL(file)
 
-    addPost(post)
+    setPendingPost({
+      _id: `pending-${clientRequestId}`,
+      authorUid: user.uid,
+      clientRequestId,
+      username: user.displayName?.trim() || user.email?.split('@')[0] || user.uid,
+      caption,
+      mediaUrl: previewUrl,
+      createdAt: new Date().toISOString(),
+    })
+
+    try {
+      const post = await createEvidencePost(
+        user,
+        file,
+        caption,
+        onProgress,
+        clientRequestId,
+      )
+
+      addPost(post)
+    } finally {
+      setPendingPost(null)
+      URL.revokeObjectURL(previewUrl)
+    }
   }
 
   return (
@@ -76,7 +110,7 @@ function App() {
           <div className="user-info">
             <p>Signed in as: {user.email}</p>
 
-            <button type="button" onClick={handleSignOut}>
+            <button type="button" onClick={handleSignOut} disabled={pendingPost !== null}>
               Sign out
             </button>
           </div>
@@ -96,7 +130,7 @@ function App() {
       )}
 
       <h2>Evidence Feed</h2>
-      <PostStream posts={posts} />
+      <PostStream posts={visiblePosts} pendingId={pendingPost?._id} />
     </main>
   )
 }

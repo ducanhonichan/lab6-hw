@@ -3,9 +3,10 @@ import type { Post } from '../types/post'
 
 interface PostProps {
   post: Post
+  pending: boolean
 }
 
-function PostCard({ post }: PostProps) {
+function PostCard({ post, pending }: PostProps) {
   const [liked, setLiked] = useState(false)
   const [verified, setVerified] = useState(false)
   const [shareStatus, setShareStatus] = useState('')
@@ -20,7 +21,7 @@ function PostCard({ post }: PostProps) {
   }
 
   return (
-    <article className="post-card">
+    <article className="post-card" aria-busy={pending}>
       <header>
         <h3>{post.username}</h3>
 
@@ -29,6 +30,7 @@ function PostCard({ post }: PostProps) {
         </time>
       </header>
 
+      {pending && <p role="status">Uploading - awaiting confirmation...</p>}
       <p>{post.caption}</p>
 
       <img
@@ -40,6 +42,7 @@ function PostCard({ post }: PostProps) {
       <div className="post-actions">
         <button
           type="button"
+          disabled={pending}
           aria-pressed={liked}
           aria-label={liked ? 'Unlike post' : 'Like post'}
           onClick={() => setLiked((prev) => !prev)}
@@ -49,6 +52,7 @@ function PostCard({ post }: PostProps) {
 
         <button
           type="button"
+          disabled={pending}
           aria-pressed={verified}
           aria-label="Toggle local verification"
           onClick={() => setVerified((prev) => !prev)}
@@ -58,6 +62,7 @@ function PostCard({ post }: PostProps) {
 
         <button
           type="button"
+          disabled={pending}
           aria-label="Copy media link"
           onClick={handleShare}
         >
@@ -72,9 +77,10 @@ function PostCard({ post }: PostProps) {
 
 interface PostStreamProps {
   posts: Post[]
+  pendingId?: string | undefined
 }
 
-export function PostStream({ posts }: PostStreamProps) {
+export function PostStream({ posts, pendingId }: PostStreamProps) {
   if (posts.length === 0) {
     return <p role="status">No evidence posts yet.</p>
   }
@@ -82,7 +88,7 @@ export function PostStream({ posts }: PostStreamProps) {
   return (
     <section aria-label="Evidence posts">
       {posts.map((post) => (
-        <PostCard key={post._id} post={post} />
+        <PostCard key={post._id} post={post} pending={post._id === pendingId} />
       ))}
     </section>
   )

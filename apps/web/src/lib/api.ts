@@ -10,6 +10,7 @@ const SignedUploadSchema = z.object({
   apiKey: z.string(),
   publicId: z.string(),
   signature: z.string(),
+  ttl: z.literal(3600),
   params: z.object({
     timestamp: z.number(),
     public_id: z.string(),
@@ -51,6 +52,8 @@ export async function createEvidencePost(
   user: User,
   file: File,
   caption: string,
+  onProgress?: (percentage: number) => void,
+  clientRequestId?: string,
 ): Promise<Post> {
   const token = await user.getIdToken()
 
@@ -85,21 +88,43 @@ export async function createEvidencePost(
     uploadData.append(key, String(value))
   }
 
-  const uploadResponse = await fetch(signed.uploadUrl, {
-    method: 'POST',
-    body: uploadData,
-  })
+  const uploadResponse = await new Promise<unknown>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
 
-  if (!uploadResponse.ok) {
-    throw new Error(
-      `Cloudinary upload failed (${uploadResponse.status})`,
-    )
-  }
+    xhr.open('POST', signed.uploadUrl)
+    xhr.responseType = 'json'
+    xhr.timeout = 120000
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100)
+        resolve(xhr.response)
+      } else {
+        reject(new Error(`Cloudinary upload failed (${xhr.status})`))
+      }
+    }
+
+    xhr.onerror = () => reject(new Error('Upload network error.'))
+    xhr.ontimeout = () => reject(new Error('Upload timed out.'))
+    xhr.onabort = () => reject(new Error('Upload cancelled.'))
+
+    xhr.send(uploadData)
+  })
 
   const uploaded = z.object({
     public_id: z.string(),
     secure_url: z.url(),
-  }).parse(await uploadResponse.json())
+  }).parse(uploadResponse)
+
+  if (uploaded.public_id !== signed.publicId) {
+    throw new Error('Uploaded asset does not match signed request.')
+  }
 
   // 3. Persist evidence metadata
   const postResponse = await fetch(
@@ -113,6 +138,7 @@ export async function createEvidencePost(
       body: JSON.stringify({
         caption,
         mediaPublicId: uploaded.public_id,
+        clientRequestId,
       }),
     },
   )
